@@ -19,6 +19,25 @@ Use **deep** when you want ComfyUI *completely* out of VRAM (e.g. to hand the GP
 to another app). The context is lazily re-created the next time you generate, so
 there is no penalty beyond a one-time re-init.
 
+## Works both ways with llama-gate-proxy
+
+This plugin and [llama-gate-proxy](https://github.com/yusrmuttaqien/llama-gate-proxy)
+cover the two directions of one shared GPU, so neither half can
+stall the other.
+
+This plugin frees, the proxy admits. Purge VRAM and LLM Unload
+return GPU memory to the system. The proxy watches the nvidia-smi
+reading, and generation requests parked behind its VRAM rule go
+upstream the moment the reading drops.
+
+The proxy unblocks, this plugin acts. LLM Unload first asks the
+engine which models are loaded, and that call can pass through the
+proxy. The proxy exempts routes that free memory from its parking
+rule, so the question reaches the engine even while generation
+traffic waits. Without that exemption the pair would deadlock: the
+unload never answers, so the memory is never freed, so the reading
+the proxy waits for never drops.
+
 ## How it works
 
 The endpoint (`POST /vram_purge/purge`) runs, in order:
@@ -66,7 +85,7 @@ dropdown on the node:
 | Engine | Address one model | Effect on the GPU |
 | --- | --- | --- |
 | `ninfer-all` | `POST /v1/models/{id}/suspend` | weights and persistent state move to a host snapshot |
-| `basalt/adamant` | `POST /v1/unload` with `{"model": "<id>"}` | the engine stops; the next request loads the model again |
+| `basalt/adamant` | `POST /v1/unload` with `{"model": "<id>"}` | the engine stops, and the next request loads the model again |
 
 Both engines list models the same way (`GET /v1/models`, each row carrying
 `status.value`), and both answer `409 model_busy` when a request is running.
@@ -87,7 +106,7 @@ Adamant is a fork of Basalt, so one option covers both.
   number of minutes).
 - While a hold is active, the node and the top-bar button show live status
   ("Unloading <model>…", "NInfer-all busy - waiting…", "✓ Queued N prompt(s) ·
-  waited Ns"). **Cancel** drops the held prompts; **Skip** queues them without
+  waited Ns"). **Cancel** drops the held prompts, and **Skip** queues them without
   unloading.
 - Unloaded models stay unloaded: this plugin never loads one back. NInfer-all
   reloads a model when its own `auto_resume` fires, and the next Run unloads it
@@ -95,7 +114,7 @@ Adamant is a fork of Basalt, so one option covers both.
 - Engine calls go through a Python proxy (`/comfort/llm/forward`) to avoid
   CORS between the browser and the engine.
 - A top-bar **LLM Unload** button appears while a node is in the current graph.
-  Clicking it focuses and zooms to the node; a spinner and live label show
+  Clicking it focuses and zooms to the node. A spinner and live label show
   while a hold is in progress.
 - Workflows saved when the node was called **NInfer Suspend Gate** still load.
   That old name is registered as a hidden alias, so those graphs open unchanged
