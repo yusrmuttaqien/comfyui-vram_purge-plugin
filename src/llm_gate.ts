@@ -377,7 +377,7 @@ class LLMGateNode extends ComfortVirtualNode {
   constructor() {
     super(NODE_NAME);
     this.properties = { url: "", apiKey: "", provider: "ninfer-all", timeout: "indefinite", selected: null };
-    this.setSize([MIN_W, 200]);
+    this.setSize([MIN_W, 340]);
     this.st = this._setupWidget();
     registry.add(this);
     _installHooks();
