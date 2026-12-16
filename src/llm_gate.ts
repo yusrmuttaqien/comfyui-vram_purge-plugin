@@ -175,7 +175,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // --- CSS ---
 
 const CSS = `
-.comfort-llm { display: flex; flex-direction: column; gap: 4px; font-size: 12px; height: 100%; overflow-y: auto; }
+.comfort-llm { display: flex; flex-direction: column; gap: 4px; font-size: 12px; height: 300px; overflow-y: auto; }
 .comfort-llm-provider, .comfort-llm-url, .comfort-llm-key, .comfort-llm-timeout {
   width: 100%; padding: 4px 6px; border-radius: 4px;
   border: 1px solid #555; background: #2a2a2a; color: #eee; font-size: 12px;
