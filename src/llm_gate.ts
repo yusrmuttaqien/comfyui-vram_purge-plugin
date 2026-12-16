@@ -378,7 +378,7 @@ class LLMGateNode extends ComfortVirtualNode {
   constructor() {
     super(NODE_NAME);
     this.properties = { url: "", apiKey: "", provider: "ninfer-all", timeout: "indefinite", selected: null };
-    this.setSize([MIN_W, 340]);
+    this.setSize([MIN_W, 420]);
     this.st = this._setupWidget();
     registry.add(this);
     _installHooks();
@@ -612,6 +612,7 @@ class LLMGateNode extends ComfortVirtualNode {
         getMinHeight: () => Math.max(60, this.size[1] - 34),
       });
       st.widget = w;
+      el.style.height = Math.max(60, this.size[1] - 34) + "px";
       const sh = (w as { setHeight?: (n: number) => void } | null)?.setHeight;
       if (typeof sh === "function") sh.call(w, Math.max(60, this.size[1] - 34));
     }
@@ -621,9 +622,10 @@ class LLMGateNode extends ComfortVirtualNode {
   // v2 reserves a DOM-widget host height and clips to it; keep it equal to
   // the node body so height:100% content fills and scrolls in both renderers.
   _syncHostHeight(): void {
+    const h = Math.max(60, this.size[1] - 34);
+    if (this.st) this.st.el.style.height = h + "px";
     const w = this.st?.widget as { setHeight?: (n: number) => void } | undefined;
-    if (w && typeof w.setHeight === "function")
-      w.setHeight(Math.max(60, this.size[1] - 34));
+    if (w && typeof w.setHeight === "function") w.setHeight(h);
   }
 
   onResize(): void {

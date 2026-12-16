@@ -210,7 +210,7 @@ var LLMGateNode = class extends ComfortVirtualNode {
       _renderFocusButton();
     };
     this.properties = { url: "", apiKey: "", provider: "ninfer-all", timeout: "indefinite", selected: null };
-    this.setSize([MIN_W, 340]);
+    this.setSize([MIN_W, 420]);
     this.st = this._setupWidget();
     registry.add(this);
     _installHooks();
@@ -425,6 +425,7 @@ var LLMGateNode = class extends ComfortVirtualNode {
         getMinHeight: () => Math.max(60, this.size[1] - 34)
       });
       st.widget = w;
+      el.style.height = Math.max(60, this.size[1] - 34) + "px";
       const sh = w?.setHeight;
       if (typeof sh === "function") sh.call(w, Math.max(60, this.size[1] - 34));
     }
@@ -433,9 +434,10 @@ var LLMGateNode = class extends ComfortVirtualNode {
   // v2 reserves a DOM-widget host height and clips to it; keep it equal to
   // the node body so height:100% content fills and scrolls in both renderers.
   _syncHostHeight() {
+    const h = Math.max(60, this.size[1] - 34);
+    if (this.st) this.st.el.style.height = h + "px";
     const w = this.st?.widget;
-    if (w && typeof w.setHeight === "function")
-      w.setHeight(Math.max(60, this.size[1] - 34));
+    if (w && typeof w.setHeight === "function") w.setHeight(h);
   }
   onResize() {
     this._syncHostHeight();
