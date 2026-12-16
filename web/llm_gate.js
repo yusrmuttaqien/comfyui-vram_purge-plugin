@@ -430,7 +430,7 @@ var LLMGateNode = class extends ComfortVirtualNode {
   // v2 reserves a DOM-widget host height and clips to it; keep it equal to
   // the node body so height:100% content fills and scrolls in both renderers.
   _syncHostHeight() {
-    const w = this.st.widget;
+    const w = this.st?.widget;
     if (w && typeof w.setHeight === "function")
       w.setHeight(Math.max(60, this.size[1] - 34));
   }
