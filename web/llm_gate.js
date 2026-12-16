@@ -210,7 +210,7 @@ var LLMGateNode = class extends ComfortVirtualNode {
       _renderFocusButton();
     };
     this.properties = { url: "", apiKey: "", provider: "ninfer-all", timeout: "indefinite", selected: null };
-    this.setSize([MIN_W, 420]);
+    this.setSize([MIN_W, 200]);
     this.st = this._setupWidget();
     registry.add(this);
     _installHooks();
@@ -417,31 +417,12 @@ var LLMGateNode = class extends ComfortVirtualNode {
       this.refresh(true);
     });
     if (typeof this.addDOMWidget === "function") {
-      const w = this.addDOMWidget("llm_unload", "comfort_llm_unload_list", el, {
+      this.addDOMWidget("llm_unload", "comfort_llm_unload_list", el, {
         serialize: false,
-        hideOnZoom: true,
-        // v2 reserves the host height from getMinHeight/CSS vars, default 50.
-        // Return the node body so the content fills and scrolls at any size.
-        getMinHeight: () => Math.max(60, this.size[1] - 34),
-        afterResize: () => this._syncHostHeight()
+        hideOnZoom: true
       });
-      st.widget = w;
-      el.style.height = Math.max(60, this.size[1] - 34) + "px";
-      const sh = w?.setHeight;
-      if (typeof sh === "function") sh.call(w, Math.max(60, this.size[1] - 34));
     }
     return st;
-  }
-  // v2 reserves a DOM-widget host height and clips to it; keep it equal to
-  // the node body so height:100% content fills and scrolls in both renderers.
-  _syncHostHeight() {
-    const h = Math.max(60, this.size[1] - 34);
-    if (this.st) this.st.el.style.height = h + "px";
-    const w = this.st?.widget;
-    if (w && typeof w.setHeight === "function") w.setHeight(h);
-  }
-  onResize() {
-    this._syncHostHeight();
   }
   _syncFields() {
     const st = this.st;

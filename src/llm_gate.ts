@@ -51,7 +51,6 @@ interface EngineState {
   selected: Set<string>;
   modelsAt: number;
   refreshing: boolean;
-  widget?: unknown;
 }
 
 type HoldPhase =
@@ -254,7 +253,7 @@ declare class LGraphNode {
   configure(info: Record<string, unknown>): void;
   onRemoved?(): void;
   onAdded?(): void;
-  addDOMWidget?(name: string, type: string, el: HTMLElement, opts?: Record<string, unknown>): unknown;
+  addDOMWidget?(name: string, type: string, el: HTMLElement, opts?: Record<string, unknown>): void;
 }
 
 function _findProtoPropDescriptor(
@@ -378,7 +377,7 @@ class LLMGateNode extends ComfortVirtualNode {
   constructor() {
     super(NODE_NAME);
     this.properties = { url: "", apiKey: "", provider: "ninfer-all", timeout: "indefinite", selected: null };
-    this.setSize([MIN_W, 420]);
+    this.setSize([MIN_W, 200]);
     this.st = this._setupWidget();
     registry.add(this);
     _installHooks();
@@ -604,33 +603,12 @@ class LLMGateNode extends ComfortVirtualNode {
     });
 
     if (typeof this.addDOMWidget === "function") {
-      const w = this.addDOMWidget("llm_unload", "comfort_llm_unload_list", el, {
+      this.addDOMWidget("llm_unload", "comfort_llm_unload_list", el, {
         serialize: false,
         hideOnZoom: true,
-        // v2 reserves the host height from getMinHeight/CSS vars, default 50.
-        // Return the node body so the content fills and scrolls at any size.
-        getMinHeight: () => Math.max(60, this.size[1] - 34),
-        afterResize: () => this._syncHostHeight(),
       });
-      st.widget = w;
-      el.style.height = Math.max(60, this.size[1] - 34) + "px";
-      const sh = (w as { setHeight?: (n: number) => void } | null)?.setHeight;
-      if (typeof sh === "function") sh.call(w, Math.max(60, this.size[1] - 34));
     }
     return st;
-  }
-
-  // v2 reserves a DOM-widget host height and clips to it; keep it equal to
-  // the node body so height:100% content fills and scrolls in both renderers.
-  _syncHostHeight(): void {
-    const h = Math.max(60, this.size[1] - 34);
-    if (this.st) this.st.el.style.height = h + "px";
-    const w = this.st?.widget as { setHeight?: (n: number) => void } | undefined;
-    if (w && typeof w.setHeight === "function") w.setHeight(h);
-  }
-
-  onResize(): void {
-    this._syncHostHeight();
   }
 
   _syncFields(): void {
