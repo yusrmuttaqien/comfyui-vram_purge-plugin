@@ -422,7 +422,8 @@ var LLMGateNode = class extends ComfortVirtualNode {
         hideOnZoom: true
       });
       st.widget = w;
-      this._syncHostHeight();
+      const sh = w?.setHeight;
+      if (typeof sh === "function") sh.call(w, Math.max(60, this.size[1] - 34));
     }
     return st;
   }
