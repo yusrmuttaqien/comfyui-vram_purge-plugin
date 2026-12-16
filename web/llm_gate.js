@@ -57,7 +57,7 @@ function unloadModel(base, provider, id, signal, apiKey) {
 }
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 var CSS = `
-.comfort-llm { display: flex; flex-direction: column; gap: 4px; font-size: 12px; height: 300px; overflow-y: auto; }
+.comfort-llm { display: flex; flex-direction: column; gap: 4px; font-size: 12px; height: 100%; overflow-y: auto; }
 .comfort-llm-provider, .comfort-llm-url, .comfort-llm-key, .comfort-llm-timeout {
   width: 100%; padding: 4px 6px; border-radius: 4px;
   border: 1px solid #555; background: #2a2a2a; color: #eee; font-size: 12px;
@@ -421,10 +421,20 @@ var LLMGateNode = class extends ComfortVirtualNode {
         serialize: false,
         hideOnZoom: true
       });
-      const sh = w?.setHeight;
-      if (typeof sh === "function") sh.call(w, 300);
+      st.widget = w;
+      this._syncHostHeight();
     }
     return st;
+  }
+  // v2 reserves a DOM-widget host height and clips to it; keep it equal to
+  // the node body so height:100% content fills and scrolls in both renderers.
+  _syncHostHeight() {
+    const w = this.st.widget;
+    if (w && typeof w.setHeight === "function")
+      w.setHeight(Math.max(60, this.size[1] - 34));
+  }
+  onResize() {
+    this._syncHostHeight();
   }
   _syncFields() {
     const st = this.st;
