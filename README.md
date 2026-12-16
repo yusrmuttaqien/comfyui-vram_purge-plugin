@@ -92,6 +92,9 @@ Both engines list models the same way (`GET /v1/models`, each row carrying
 Adamant is a fork of Basalt, so one option covers both.
 
 - Pick the **Engine** and set the **Engine URL** (e.g. `http://host:30001`).
+- If the engine runs with an API key, put it in **API key**. The node sends it
+  as `Authorization: Bearer <key>` on every model list and unload call. Leave it
+  empty for an engine with no key.
 - The node lists the engine's models with their status. **loaded** models are
   selectable (checked by default). **Select all** / **Deselect all** for bulk
   control. Model state is refreshed on demand (hover, URL or engine change, Run,

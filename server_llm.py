@@ -14,12 +14,18 @@ _FORWARD_TIMEOUT = aiohttp.ClientTimeout(total=180)
 _route_registered = False
 
 
+def _auth_headers(key):
+    key = str(key or "").strip()
+    return {"Authorization": "Bearer " + key} if key else {}
+
+
 async def _forward_get(request):
     url = request.query.get("url")
     if not url:
         return web.json_response({"error": "missing url"}, status=400)
+    headers = _auth_headers(request.query.get("key"))
     async with aiohttp.ClientSession(timeout=_FORWARD_TIMEOUT) as session:
-        async with session.get(url) as resp:
+        async with session.get(url, headers=headers) as resp:
             text = await resp.text()
             return web.Response(
                 body=text,
@@ -36,8 +42,9 @@ async def _forward_post(request):
     url = data.get("url")
     if not url:
         return web.json_response({"error": "missing url"}, status=400)
+    headers = _auth_headers(data.get("key"))
     async with aiohttp.ClientSession(timeout=_FORWARD_TIMEOUT) as session:
-        async with session.post(url, json=data.get("body") or {}) as resp:
+        async with session.post(url, json=data.get("body") or {}, headers=headers) as resp:
             text = await resp.text()
             return web.Response(
                 body=text,

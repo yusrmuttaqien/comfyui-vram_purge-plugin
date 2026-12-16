@@ -39,6 +39,7 @@ interface EngineState {
   el: HTMLDivElement;
   providerSel: HTMLSelectElement;
   urlInput: HTMLInputElement;
+  keyInput: HTMLInputElement;
   timeoutSel: HTMLSelectElement;
   statusEl: HTMLDivElement;
   statusText: HTMLSpanElement;
@@ -97,15 +98,22 @@ interface Outcome {
 async function forward(
   url: string,
   body?: unknown,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  apiKey?: string
 ): Promise<ForwardResult> {
+  const key = String(apiKey || "").trim();
   const resp =
     body === undefined
-      ? await fetch("/comfort/llm/forward?url=" + encodeURIComponent(url), { signal })
+      ? await fetch(
+          "/comfort/llm/forward?url=" +
+            encodeURIComponent(url) +
+            (key ? "&key=" + encodeURIComponent(key) : ""),
+          { signal }
+        )
       : await fetch("/comfort/llm/forward", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url, body }),
+          body: JSON.stringify(key ? { url, body, key } : { url, body }),
           signal,
         });
   const text = await resp.text();
@@ -122,25 +130,28 @@ const inFlight = new Map<string, Promise<EngineModel[]>>();
 async function fetchModels(
   base: string,
   maxAgeMs: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  apiKey?: string
 ): Promise<EngineModel[]> {
-  const key = base + "/v1/models";
+  const k = String(apiKey || "").trim();
+  const url = base + "/v1/models";
+  const cacheKey = url + "|" + k;
   if (maxAgeMs > 0) {
-    const hit = modelCache.get(key);
+    const hit = modelCache.get(cacheKey);
     if (hit && Date.now() - hit.at < maxAgeMs) return hit.models;
   }
-  const pending = inFlight.get(key);
+  const pending = inFlight.get(cacheKey);
   if (pending) return pending;
   const p = (async () => {
-    const r = await forward(key, undefined, signal);
+    const r = await forward(url, undefined, signal, k);
     const data = (r.body as { data?: { id: string; status?: { value?: string } }[] })?.data;
     const models: EngineModel[] = Array.isArray(data)
       ? data.map((m) => ({ id: String(m.id), value: String(m.status?.value ?? "") }))
       : [];
-    modelCache.set(key, { at: Date.now(), models });
+    modelCache.set(cacheKey, { at: Date.now(), models });
     return models;
-  })().finally(() => inFlight.delete(key));
-  inFlight.set(key, p);
+  })().finally(() => inFlight.delete(cacheKey));
+  inFlight.set(cacheKey, p);
   return p;
 }
 
@@ -150,12 +161,13 @@ function unloadModel(
   base: string,
   provider: string,
   id: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  apiKey?: string
 ): Promise<ForwardResult> {
   if (provider === "basalt/adamant") {
-    return forward(base + "/v1/unload", { model: id }, signal);
+    return forward(base + "/v1/unload", { model: id }, signal, apiKey);
   }
-  return forward(base + "/v1/models/" + encodeURIComponent(id) + "/suspend", {}, signal);
+  return forward(base + "/v1/models/" + encodeURIComponent(id) + "/suspend", {}, signal, apiKey);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -164,7 +176,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const CSS = `
 .comfort-llm { display: flex; flex-direction: column; gap: 4px; font-size: 12px; height: 100%; overflow-y: auto; }
-.comfort-llm-provider, .comfort-llm-url, .comfort-llm-timeout {
+.comfort-llm-provider, .comfort-llm-url, .comfort-llm-key, .comfort-llm-timeout {
   width: 100%; padding: 4px 6px; border-radius: 4px;
   border: 1px solid #555; background: #2a2a2a; color: #eee; font-size: 12px;
 }
@@ -364,7 +376,7 @@ class LLMGateNode extends ComfortVirtualNode {
 
   constructor() {
     super(NODE_NAME);
-    this.properties = { url: "", provider: "ninfer-all", timeout: "indefinite", selected: null };
+    this.properties = { url: "", apiKey: "", provider: "ninfer-all", timeout: "indefinite", selected: null };
     this.setSize([MIN_W, 200]);
     this.st = this._setupWidget();
     registry.add(this);
@@ -389,6 +401,9 @@ class LLMGateNode extends ComfortVirtualNode {
 
   _baseUrl(): string {
     return String(this.properties.url || "").trim().replace(/\/+$/, "");
+  }
+  _apiKey(): string {
+    return String(this.properties.apiKey || "").trim();
   }
   _provider(): Provider {
     const p = String(this.properties.provider || "");
@@ -430,6 +445,12 @@ class LLMGateNode extends ComfortVirtualNode {
     urlInput.className = "comfort-llm-url";
     urlInput.placeholder = "Engine URL  (http://host:30001)";
     el.appendChild(urlInput);
+
+    const keyInput = document.createElement("input");
+    keyInput.type = "password";
+    keyInput.className = "comfort-llm-key";
+    keyInput.placeholder = "API key  (optional, sent as Bearer)";
+    el.appendChild(keyInput);
 
     const timeoutSel = document.createElement("select");
     timeoutSel.className = "comfort-llm-timeout";
@@ -486,6 +507,7 @@ class LLMGateNode extends ComfortVirtualNode {
       el,
       providerSel,
       urlInput,
+      keyInput,
       timeoutSel,
       statusEl,
       statusText,
@@ -556,6 +578,18 @@ class LLMGateNode extends ComfortVirtualNode {
       lastOutcome = null;
       this.refresh(true);
     });
+    keyInput.addEventListener("input", () => {
+      this.properties.apiKey = keyInput.value.trim();
+    });
+    keyInput.addEventListener("change", () => {
+      this.properties.apiKey = keyInput.value.trim();
+      this.properties.selected = null;
+      st.models = [];
+      st.modelsAt = 0;
+      st.selected = new Set();
+      lastOutcome = null;
+      this.refresh(true);
+    });
     timeoutSel.addEventListener("change", () => {
       this.properties.timeout = timeoutSel.value;
     });
@@ -581,6 +615,7 @@ class LLMGateNode extends ComfortVirtualNode {
     const st = this.st;
     st.providerSel.value = this._provider();
     st.urlInput.value = String(this.properties.url || "");
+    st.keyInput.value = String(this.properties.apiKey || "");
     const t = String(this.properties.timeout || "indefinite");
     st.timeoutSel.value = TIMEOUT_OPTIONS.includes(t) ? t : "indefinite";
     st.selected = this._computeSelected(st.models);
@@ -726,7 +761,7 @@ class LLMGateNode extends ComfortVirtualNode {
     }
     st.refreshing = true;
     try {
-      const models = await fetchModels(base, fresh ? 0 : HOVER_WINDOW_MS);
+      const models = await fetchModels(base, fresh ? 0 : HOVER_WINDOW_MS, undefined, this._apiKey());
       this._setModels(models);
       if (!keepOutcome) lastOutcome = null;
       this._renderStatus();
@@ -787,7 +822,7 @@ async function _unloadOne(
     h.abort = ac;
     let r: ForwardResult;
     try {
-      r = await unloadModel(base, node._provider(), m.id, ac.signal);
+      r = await unloadModel(base, node._provider(), m.id, ac.signal, node._apiKey());
     } catch {
       if (ac.signal.aborted) break;
       throw new Error("engine request failed");
@@ -830,7 +865,7 @@ async function _ensureTargets(h: Hold): Promise<void> {
     try {
       // Always fresh: the node must see the current model state, not a
       // cached snapshot (the engine can load a model at any time).
-      models = await fetchModels(base, 0);
+      models = await fetchModels(base, 0, undefined, node._apiKey());
     } catch {
       continue;
     }
@@ -854,7 +889,7 @@ async function _runEnginePass(h: Hold): Promise<boolean> {
     try {
       // Always fresh: the node must see the current model state, not a
       // cached snapshot (the engine can load a model at any time).
-      models = await fetchModels(base, 0);
+      models = await fetchModels(base, 0, undefined, node._apiKey());
     } catch {
       h.resultText = `${node._engineLabel()} unreachable`;
       h.isError = true;
