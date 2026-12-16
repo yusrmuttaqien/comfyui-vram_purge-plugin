@@ -422,7 +422,8 @@ var LLMGateNode = class extends ComfortVirtualNode {
         hideOnZoom: true,
         // v2 reserves the host height from getMinHeight/CSS vars, default 50.
         // Return the node body so the content fills and scrolls at any size.
-        getMinHeight: () => Math.max(60, this.size[1] - 34)
+        getMinHeight: () => Math.max(60, this.size[1] - 34),
+        afterResize: () => this._syncHostHeight()
       });
       st.widget = w;
       el.style.height = Math.max(60, this.size[1] - 34) + "px";
