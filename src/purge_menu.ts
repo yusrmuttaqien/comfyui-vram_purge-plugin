@@ -146,8 +146,13 @@ function onQueueStatus(e: Event): void {
   // (t.data.status); older builds wrapped it as { status: ... }. Accept both.
   const n =
     detail?.exec_info?.queue_remaining ??
-    detail?.status?.exec_info?.queue_remaining;
-  if (typeof n !== "number") return;
+    detail?.status?.exec_info?.queue_remaining ??
+    (detail as { data?: { exec_info?: { queue_remaining?: unknown }; status?: { exec_info?: { queue_remaining?: unknown } } } })?.data?.exec_info?.queue_remaining ??
+    (detail as { data?: { exec_info?: { queue_remaining?: unknown }; status?: { exec_info?: { queue_remaining?: unknown } } } })?.data?.status?.exec_info?.queue_remaining;
+  if (typeof n !== "number") {
+    console.debug("vram auto: status detail without queue_remaining", detail);
+    return;
+  }
   const wasNonEmpty = prevRemaining !== null && prevRemaining > 0;
   prevRemaining = n;
   if (!wasNonEmpty || n !== 0) return;

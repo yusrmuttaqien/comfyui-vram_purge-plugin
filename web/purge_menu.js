@@ -106,8 +106,11 @@ function ensureAutoPurgeUI() {
 }
 function onQueueStatus(e) {
   const detail = e.detail;
-  const n = detail?.exec_info?.queue_remaining ?? detail?.status?.exec_info?.queue_remaining;
-  if (typeof n !== "number") return;
+  const n = detail?.exec_info?.queue_remaining ?? detail?.status?.exec_info?.queue_remaining ?? detail?.data?.exec_info?.queue_remaining ?? detail?.data?.status?.exec_info?.queue_remaining;
+  if (typeof n !== "number") {
+    console.debug("vram auto: status detail without queue_remaining", detail);
+    return;
+  }
   const wasNonEmpty = prevRemaining !== null && prevRemaining > 0;
   prevRemaining = n;
   if (!wasNonEmpty || n !== 0) return;
