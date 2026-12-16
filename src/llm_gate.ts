@@ -253,7 +253,7 @@ declare class LGraphNode {
   configure(info: Record<string, unknown>): void;
   onRemoved?(): void;
   onAdded?(): void;
-  addDOMWidget?(name: string, type: string, el: HTMLElement, opts?: Record<string, unknown>): void;
+  addDOMWidget?(name: string, type: string, el: HTMLElement, opts?: Record<string, unknown>): unknown;
 }
 
 function _findProtoPropDescriptor(
@@ -603,10 +603,14 @@ class LLMGateNode extends ComfortVirtualNode {
     });
 
     if (typeof this.addDOMWidget === "function") {
-      this.addDOMWidget("llm_unload", "comfort_llm_unload_list", el, {
+      const w = this.addDOMWidget("llm_unload", "comfort_llm_unload_list", el, {
         serialize: false,
         hideOnZoom: true,
       });
+      // v2 reserves a host height for DOM widgets; without it the 300px
+      // content clips. No-op on the legacy renderer.
+      const sh = (w as { setHeight?: (n: number) => void } | null)?.setHeight;
+      if (typeof sh === "function") sh.call(w, 300);
     }
     return st;
   }

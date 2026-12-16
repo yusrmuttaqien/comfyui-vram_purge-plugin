@@ -417,10 +417,12 @@ var LLMGateNode = class extends ComfortVirtualNode {
       this.refresh(true);
     });
     if (typeof this.addDOMWidget === "function") {
-      this.addDOMWidget("llm_unload", "comfort_llm_unload_list", el, {
+      const w = this.addDOMWidget("llm_unload", "comfort_llm_unload_list", el, {
         serialize: false,
         hideOnZoom: true
       });
+      const sh = w?.setHeight;
+      if (typeof sh === "function") sh.call(w, 300);
     }
     return st;
   }
