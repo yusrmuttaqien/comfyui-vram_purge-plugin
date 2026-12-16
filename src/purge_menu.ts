@@ -153,6 +153,7 @@ function onQueueStatus(e: Event): void {
     console.debug("vram auto: status detail without queue_remaining", detail);
     return;
   }
+  console.debug("vram auto: queue_remaining", n, "prev", prevRemaining);
   const wasNonEmpty = prevRemaining !== null && prevRemaining > 0;
   prevRemaining = n;
   if (!wasNonEmpty || n !== 0) return;
