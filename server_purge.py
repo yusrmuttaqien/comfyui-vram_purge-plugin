@@ -1,3 +1,4 @@
+import asyncio
 import gc
 
 from aiohttp import web
@@ -196,6 +197,30 @@ def _purge(deep):
     }
 
 
+IDLE_POLL_S = 0.25
+
+# Serializes purges so two mid-job callers that wake at the same drain
+# do not run two cudaDeviceReset passes back to back.
+_PURGE_LOCK = asyncio.Lock()
+
+
+async def _wait_for_idle():
+    """Wait until the queue is empty and no prompt is running.
+
+    Auto-purge fires on the queue-drain event, so it arrives already idle
+    and this returns at once. Manual and external calls made mid-job wait
+    here instead of purging under a running prompt.
+    """
+    from server import PromptServer
+
+    q = PromptServer.instance.prompt_queue
+    while True:
+        running, queued = q.get_current_queue_volatile()
+        if not running and not queued:
+            return
+        await asyncio.sleep(IDLE_POLL_S)
+
+
 async def _handle_purge(request):
     deep = False
     try:
@@ -204,10 +229,13 @@ async def _handle_purge(request):
     except Exception:
         deep = False
 
-    # Run directly in the handler (like the restart pack does). A deep
-    # purge can block briefly during synchronize/cudaDeviceReset; that is
-    # acceptable for a one-off action and avoids torch-in-a-thread edge cases.
-    result = _purge(deep)
+    # Wait for an idle queue first, then run directly in the handler (like
+    # the restart pack does). A deep purge can block briefly during
+    # synchronize/cudaDeviceReset; that is acceptable for a one-off action
+    # and avoids torch-in-a-thread edge cases.
+    await _wait_for_idle()
+    async with _PURGE_LOCK:
+        result = _purge(deep)
     return web.json_response(result)
 
 
