@@ -40,7 +40,10 @@ the proxy waits for never drops.
 
 ## How it works
 
-The endpoint (`POST /vram_purge/purge`) runs, in order:
+The endpoint (`POST /vram_purge/purge`) first waits for an idle queue, polling
+`PromptQueue.get_current_queue_volatile()` every 0.25 s until nothing is running
+and nothing is queued, then takes a process-wide lock so concurrent calls run one
+after another. It then runs, in order:
 
 1. `comfy.model_management.unload_all_models()` - unloads every loaded model
    (checkpoint, CLIP, VAE, diffusion model, LoRA, controlnet, adapter,
@@ -57,6 +60,21 @@ The endpoint (`POST /vram_purge/purge`) runs, in order:
    **driver-level** free/total reading (`cuMemGetInfo_v2` / `hipMemGetInfo`) so
    you can verify the context is actually gone - querying PyTorch after the reset
    would re-create the context and inflate the number.
+
+## HTTP API
+
+Any caller that can reach the ComfyUI port can purge. The route is a plain HTTP
+endpoint with no auth of its own, and ComfyUI mirrors it under `/api` as well.
+
+```bash
+curl -X POST http://host:8188/vram_purge/purge \
+  -H "Content-Type: application/json" -d '{"deep": true}'
+```
+
+The body takes one field, `deep` (default `false`). The response carries
+`status`, `deep`, `backend`, `context_reset`, per-device before/after snapshots,
+and in deep mode a driver-level free/total reading. A call made mid-job waits
+for the queue to drain before purging, so the request stays open until then.
 
 ## Install
 
@@ -137,6 +155,8 @@ A top-bar dropdown (**Auto purge VRAM**: off / soft / deep) purges VRAM
 automatically the moment the queue drains. The >0 → 0 transition is read from
 ComfyUI's `status` websocket event - no background polling. It fires only while
 the tab is visible, and your choice persists across reloads (localStorage).
+Because it fires at the drain, the idle wait in the handler returns at once for
+auto-purge.
 
 ## Notes / caveats
 
@@ -147,9 +167,9 @@ the tab is visible, and your choice persists across reloads (localStorage).
   directly (`libcuda.so.1` / `libhip.so`). On other backends (MPS, XPU, ...) the
   reset is skipped and deep behaves like soft. The response says so.
 - **Deep mode is best-effort.** The device reset blocks until outstanding GPU
-  work finishes. Click it when ComfyUI is idle (not mid-generation) to avoid a
-  hang. If it fails, the response says so and nothing is broken - you just keep
-  the context.
+  work finishes. A call made mid-generation now waits for the queue to drain
+  before purging, so it cannot hang the job. If the reset fails, the response
+  says so and nothing is broken - you just keep the context.
 - **No restart.** The server keeps running. Your workflow, queue, and loaded
   settings are untouched. Only GPU memory is released.
 - The soft purge is the safe default and matches what ComfyUI's own "unload all
